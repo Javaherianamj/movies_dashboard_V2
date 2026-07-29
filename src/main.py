@@ -29,7 +29,8 @@ def run_pipeline():
             # Merge your personal rating with the TMDB data
             tmdb_metadata["user_rating"] = movie["rating"]
             successful_records.append(tmdb_metadata)
-            print(f" [SUCCESS] Mapped: {tmdb_metadata['title']}")
+            # Assuming 'movie' is the dictionary from your CSV and 'tmdb_metadata' is the API response
+            print(f"[SUCCESS] {movie['title']} -> {tmdb_metadata['title']} ({tmdb_metadata['release_year']}) | Score: {movie['rating']}")
         else:
             failed_records.append(movie)
             print(f" [FAILED]  Could not map: {movie['title']}")
