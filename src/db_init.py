@@ -1,33 +1,22 @@
-import sqlite3
+import argparse
 
-# 1. Establish a connection
-# If 'movies.db' does not exist in the data folder, SQLite creates it automatically.
-connection = sqlite3.connect("data/movies.db")
+from src import db
 
-# 2. Create a cursor
-# The cursor is the object that actually executes SQL commands in the database.
-cursor = connection.cursor()
 
-# 3. Define the Schema (The blueprint)
-# We are creating a simple table with three columns: id, title, and year.
-cursor.execute("""
-    CREATE TABLE IF NOT EXISTS movies (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        title TEXT NOT NULL,
-        year INTEGER
-    )
-""")
+def main():
+    parser = argparse.ArgumentParser(description="Initialize the movies.db schema.")
+    parser.add_argument("--db", default=None, help="Path to the SQLite database (default: config.DB_PATH)")
+    parser.add_argument("--reset", action="store_true", help="Drop all tables before creating them")
+    args = parser.parse_args()
 
-# 4. Insert the Vertical Slice
-# We inject a single hardcoded movie to prove the system works.
-cursor.execute("""
-    INSERT INTO movies (title, year) 
-    VALUES ('Portrait Of A Lady On Fire ', 2019)
-""")
+    conn = db.get_connection(args.db)
+    if args.reset:
+        db.reset_schema(conn)
+        print("Dropped existing tables.")
 
-# 5. Commit and Close
-# Changes are not saved to the file until you explicitly commit them.
-connection.commit()
-connection.close()
+    db.init_schema(conn)
+    print("Schema initialized.")
 
-print("Database initialized and vertical slice inserted successfully.")
+
+if __name__ == "__main__":
+    main()

@@ -1,59 +1,83 @@
-import requests
 import time
 
-API_KEY = "0bf1e17cbb0895b541a10922a73b6aed"
+import requests
+
+from src import config
+
 # Spoof a standard browser to prevent automatic bot-blocking
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
 }
 
-def search_movie(title):
-    # Politeness: Pause for 0.5 seconds to prevent rate-limit bans
-    time.sleep(0.5)
+
+def _require_api_key():
+    if not config.TMDB_API_KEY:
+        raise RuntimeError("TMDB_API_KEY not set — copy .env.example to .env")
+
+
+def search_candidates(title, max_results=5):
+    """Return raw TMDB search result dicts for a title (no matching/scoring here)."""
+    _require_api_key()
+    time.sleep(0.5)  # politeness: pause to prevent rate-limit bans
 
     search_url = "https://api.themoviedb.org/3/search/movie"
-    search_params = {"query": title, "api_key": API_KEY}
+    search_params = {"query": title, "api_key": config.TMDB_API_KEY}
 
-    # The Try block attempts the dangerous network operations
     try:
-        # timeout=10 ensures the script gives up if the server hangs indefinitely
-        search_response = requests.get(search_url, params=search_params, headers=HEADERS, timeout=10)
+        response = requests.get(search_url, params=search_params, headers=HEADERS, timeout=10)
+        if response.status_code != 200:
+            return []
+        return response.json().get("results", [])[:max_results]
+    except requests.exceptions.RequestException:
+        print(f"   [NETWORK ERROR] Search failed for '{title}'")
+        return []
 
-        if search_response.status_code != 200:
+
+def fetch_details(tmdb_id, top_cast=10):
+    """Fetch full movie details + credits for a TMDB id, or None on failure."""
+    _require_api_key()
+    time.sleep(0.5)
+
+    detail_url = f"https://api.themoviedb.org/3/movie/{tmdb_id}"
+    detail_params = {"api_key": config.TMDB_API_KEY, "append_to_response": "credits"}
+
+    try:
+        response = requests.get(detail_url, params=detail_params, headers=HEADERS, timeout=10)
+        if response.status_code != 200:
             return None
 
-        search_data = search_response.json().get("results", [])
-        if not search_data:
-            return None
-
-        tmdb_id = search_data[0].get("id")
-
-        detail_url = f"https://api.themoviedb.org/3/movie/{tmdb_id}"
-        detail_params = {"api_key": API_KEY, "append_to_response": "credits"}
-
-        detail_response = requests.get(detail_url, params=detail_params, headers=HEADERS, timeout=10)
-
-        if detail_response.status_code != 200:
-            return None
-
-        full_data = detail_response.json()
+        full_data = response.json()
         release_date = full_data.get("release_date", "")
+        credits = full_data.get("credits", {})
 
-        crew = full_data.get("credits", {}).get("crew", [])
-        directors = [member["name"] for member in crew if member["job"] == "Director"]
-        genres = [genre["name"] for genre in full_data.get("genres", [])]
+        crew = credits.get("crew", [])
+        directors = [
+            {"tmdb_person_id": member["id"], "name": member["name"]}
+            for member in crew
+            if member.get("job") == "Director"
+        ]
+
+        genres = [
+            {"tmdb_genre_id": genre["id"], "name": genre["name"]}
+            for genre in full_data.get("genres", [])
+        ]
+
+        cast_members = sorted(credits.get("cast", []), key=lambda c: c.get("order", 9999))[:top_cast]
+        cast = [
+            {"tmdb_person_id": member["id"], "name": member["name"], "role": member.get("character")}
+            for member in cast_members
+        ]
 
         return {
             "tmdb_id": full_data.get("id"),
             "title": full_data.get("title"),
-            "release_year": release_date[:4] if release_date else None,
+            "release_year": int(release_date[:4]) if release_date else None,
             "runtime": full_data.get("runtime"),
             "genres": genres,
-            "directors": directors
+            "directors": directors,
+            "cast": cast,
         }
 
-    # The Except block catches the error instead of crashing the program
-    except requests.exceptions.RequestException as e:
-        # Print a short error so we know it failed, but let the script continue
-        print(f"   [NETWORK ERROR] Connection failed for '{title}'")
+    except requests.exceptions.RequestException:
+        print(f"   [NETWORK ERROR] Details fetch failed for tmdb_id={tmdb_id}")
         return None
