@@ -13,7 +13,7 @@ pip install -r requirements-dev.txt   # or requirements.txt if you don't need te
 cp .env.example .env
 ```
 
-Edit `.env` and set `TMDB_API_KEY` to your own [TMDB API key](https://www.themoviedb.org/settings/api) (free to obtain). `.env` is gitignored and never committed.
+Edit `.env` and set `TMDB_API_KEY` to your own **API Read Access Token** (v4 auth — the long JWT string) from your [TMDB API settings](https://www.themoviedb.org/settings/api) page (free to obtain). Do not use the short "API Key (v3 auth)" — it won't work, since requests authenticate with a Bearer token now. `.env` is gitignored and never committed.
 
 > **Note:** an earlier version of this project had a TMDB key hardcoded directly in source and committed to git history. That key should be treated as compromised — rotate it on TMDB's site — and only the key in your local `.env` should be used going forward.
 
@@ -48,6 +48,9 @@ python -m src.main
 
 # 3. See what it found
 python -m src.stats
+
+# 4. Build the interactive dashboard
+python -m src.export --build
 ```
 
 `python -m src.main` reads `data/my_movies.csv` by default, searches TMDB for each title, scores the candidates (`src/matching.py`), and either:
@@ -66,6 +69,12 @@ Re-running `python -m src.main` is safe: rows already recorded in `matched_log.c
 | `--threshold FLOAT` | Override the match confidence threshold (default `0.72`) |
 | `--top-cast N` | Number of top-billed cast members to store per movie (default `10`) |
 | `--dry-run` | Run matching/fetching but write nothing to disk |
+
+## Dashboard
+
+`python -m src.export` reads `data/movies.db` (and `data/matched_log.csv`, if present) and writes `data/dashboard.json`. Add `--build` to also produce `dashboard/dashboard.html` — a single self-contained file (no server, no network calls) with a searchable/sortable movie table, rating/genre/decade charts, director and actor leaderboards, and a "Data health" panel that surfaces duplicate entries and likely-wrong TMDB matches instead of silently averaging over them.
+
+Re-run `python -m src.export --build` any time `movies.db` changes — the dashboard is a static snapshot, not a live view. `dashboard/template.html` is the editable source; `dashboard/dashboard.html` and `data/dashboard.json` are generated (gitignored, since they embed your personal ratings).
 
 ## Matching / confidence design
 

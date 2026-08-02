@@ -21,7 +21,12 @@ def get_cleaned_movies(file_path):
                 continue
 
             raw_rating = (row.get(RATING_COLUMN) or "").strip()
-            clean_rating = int(raw_rating) if raw_rating.isdigit() else None
+            try:
+                clean_rating = float(raw_rating)
+                if clean_rating.is_integer():
+                    clean_rating = int(clean_rating)
+            except ValueError:
+                clean_rating = None
 
             movies.append({
                 "title": raw_title,

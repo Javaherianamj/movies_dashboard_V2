@@ -8,3 +8,5 @@ data/my_movies.csv
 data/my_series.csv
 data/review_queue.csv
 data/matched_log.csv
+data/dashboard.json
+dashboard/dashboard.html

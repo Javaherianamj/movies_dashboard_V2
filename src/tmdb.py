@@ -6,25 +6,32 @@ from src import config
 
 # Spoof a standard browser to prevent automatic bot-blocking
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+    "accept": "application/json",
 }
 
 
-def _require_api_key():
+def _auth_headers():
     if not config.TMDB_API_KEY:
         raise RuntimeError("TMDB_API_KEY not set — copy .env.example to .env")
+    return {**HEADERS, "Authorization": f"Bearer {config.TMDB_API_KEY}"}
 
 
 def search_candidates(title, max_results=5):
     """Return raw TMDB search result dicts for a title (no matching/scoring here)."""
-    _require_api_key()
+    headers = _auth_headers()
     time.sleep(0.5)  # politeness: pause to prevent rate-limit bans
 
     search_url = "https://api.themoviedb.org/3/search/movie"
-    search_params = {"query": title, "api_key": config.TMDB_API_KEY}
+    search_params = {"query": title}
 
     try:
-        response = requests.get(search_url, params=search_params, headers=HEADERS, timeout=10)
+        response = requests.get(search_url, params=search_params, headers=headers, timeout=10)
+        if response.status_code == 401:
+            raise RuntimeError(
+                "TMDB rejected the API key (401 Unauthorized) — "
+                "check that TMDB_API_KEY in .env is your v4 Read Access Token."
+            )
         if response.status_code != 200:
             return []
         return response.json().get("results", [])[:max_results]
@@ -35,14 +42,19 @@ def search_candidates(title, max_results=5):
 
 def fetch_details(tmdb_id, top_cast=10):
     """Fetch full movie details + credits for a TMDB id, or None on failure."""
-    _require_api_key()
+    headers = _auth_headers()
     time.sleep(0.5)
 
     detail_url = f"https://api.themoviedb.org/3/movie/{tmdb_id}"
-    detail_params = {"api_key": config.TMDB_API_KEY, "append_to_response": "credits"}
+    detail_params = {"append_to_response": "credits"}
 
     try:
-        response = requests.get(detail_url, params=detail_params, headers=HEADERS, timeout=10)
+        response = requests.get(detail_url, params=detail_params, headers=headers, timeout=10)
+        if response.status_code == 401:
+            raise RuntimeError(
+                "TMDB rejected the API key (401 Unauthorized) — "
+                "check that TMDB_API_KEY in .env is your v4 Read Access Token."
+            )
         if response.status_code != 200:
             return None
 

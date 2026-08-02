@@ -1,0 +1,791 @@
+<title>My Movies Dashboard</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --bg-alt: #f6f7f9;
+    --border: #e3e5e9;
+    --text: #1a1d23;
+    --text-dim: #6b7280;
+    --accent: #4f6df5;
+    --accent-dim: #8fa0f5;
+    --good: #2f9e6b;
+    --warn: #d97706;
+    --bad: #dc4747;
+    --shadow: 0 1px 3px rgba(0,0,0,0.06);
+    --radius: 10px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14161a;
+      --bg-alt: #1c1f25;
+      --border: #2b2f37;
+      --text: #e7e9ee;
+      --text-dim: #9099a8;
+      --accent: #7c93ff;
+      --accent-dim: #4a5680;
+      --good: #4ec98a;
+      --warn: #f0a93c;
+      --bad: #ef6a6a;
+      --shadow: 0 1px 3px rgba(0,0,0,0.4);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #14161a; --bg-alt: #1c1f25; --border: #2b2f37; --text: #e7e9ee; --text-dim: #9099a8;
+    --accent: #7c93ff; --accent-dim: #4a5680; --good: #4ec98a; --warn: #f0a93c; --bad: #ef6a6a;
+    --shadow: 0 1px 3px rgba(0,0,0,0.4);
+  }
+  :root[data-theme="light"] {
+    --bg: #ffffff; --bg-alt: #f6f7f9; --border: #e3e5e9; --text: #1a1d23; --text-dim: #6b7280;
+    --accent: #4f6df5; --accent-dim: #8fa0f5; --good: #2f9e6b; --warn: #d97706; --bad: #dc4747;
+    --shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 0 0 3rem;
+    line-height: 1.4;
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 0 1.25rem; }
+  h1 { font-size: 1.4rem; margin: 0; }
+  h2 { font-size: 1.05rem; margin: 0 0 0.85rem; }
+  .subtitle { color: var(--text-dim); font-size: 0.85rem; }
+  section { margin: 2.25rem 0; }
+  .card {
+    background: var(--bg-alt);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem 1.15rem;
+  }
+  .footnote { color: var(--text-dim); font-size: 0.78rem; margin-top: 0.6rem; }
+
+  header.top {
+    position: sticky; top: 0; z-index: 20;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    padding: 0.85rem 0;
+  }
+  header.top .row { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0.6rem; margin-top: 0.85rem; }
+  .tile {
+    background: var(--bg-alt); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 0.65rem 0.8rem; cursor: pointer; transition: border-color 0.15s;
+  }
+  .tile:hover { border-color: var(--accent); }
+  .tile .value { font-size: 1.35rem; font-weight: 600; }
+  .tile .label { font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.03em; }
+  .tile.chip { display: flex; align-items: center; gap: 0.4rem; }
+  .tile.warn .value { color: var(--warn); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 0.3rem;
+    background: var(--bg); border: 1px solid var(--border); border-radius: 999px;
+    padding: 0.25rem 0.6rem; font-size: 0.78rem; cursor: pointer; color: var(--text);
+  }
+  .chip.active { background: var(--accent); border-color: var(--accent); color: white; }
+  .chip .x { opacity: 0.6; font-weight: bold; }
+  .chip .x:hover { opacity: 1; }
+
+  svg text { fill: var(--text); font-family: var(--font); }
+  svg .dim { fill: var(--text-dim); }
+  svg .axis-line { stroke: var(--border); }
+  .bar { fill: var(--accent); cursor: pointer; }
+  .bar.dim-bar { fill: var(--accent-dim); opacity: 0.45; }
+  .bar:hover, .dot:hover { opacity: 0.8; }
+  .dot { fill: var(--accent); cursor: pointer; }
+  .dot.dim-dot { opacity: 0.4; }
+  .line-conn { stroke: var(--text-dim); stroke-width: 1; }
+  .trend-line { stroke: var(--accent); stroke-width: 1.5; fill: none; }
+  .scatter-pt { fill: var(--accent); opacity: 0.45; }
+
+  #tooltip {
+    position: fixed; pointer-events: none; z-index: 100;
+    background: var(--text); color: var(--bg);
+    padding: 0.35rem 0.55rem; border-radius: 6px; font-size: 0.78rem;
+    max-width: 260px; opacity: 0; transition: opacity 0.1s; transform: translate(-50%, -110%);
+  }
+  #tooltip.show { opacity: 1; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.85rem; }
+  input[type="text"], select {
+    background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    border-radius: 6px; padding: 0.4rem 0.6rem; font-size: 0.85rem; font-family: var(--font);
+  }
+  input[type="text"] { flex: 1; min-width: 180px; }
+  label.field { font-size: 0.78rem; color: var(--text-dim); display: flex; align-items: center; gap: 0.35rem; }
+  input[type="range"] { width: 100px; vertical-align: middle; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border); }
+  th { color: var(--text-dim); font-weight: 600; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.03em; cursor: pointer; user-select: none; }
+  th:hover { color: var(--text); }
+  th .arrow { opacity: 0.5; }
+  tr.row { cursor: pointer; }
+  tr.row:hover td { background: var(--bg); }
+  tr.detail-row td { background: var(--bg); padding: 0.85rem 0.9rem; }
+  tr.detail-row .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px,1fr)); gap: 0.75rem; font-size: 0.82rem; }
+  tr.detail-row .grid strong { display: block; color: var(--text-dim); font-size: 0.7rem; text-transform: uppercase; margin-bottom: 0.2rem; }
+  .rating-pill {
+    display: inline-block; min-width: 1.6rem; text-align: center;
+    background: var(--accent); color: white; border-radius: 5px; padding: 0.05rem 0.4rem; font-weight: 600; font-size: 0.8rem;
+  }
+  .rating-pill.none { background: var(--border); color: var(--text-dim); }
+  .flag-glyph { color: var(--warn); cursor: help; }
+  .empty-state { text-align: center; color: var(--text-dim); padding: 2rem; }
+
+  .leaderboard-row { display: grid; grid-template-columns: 1fr auto 60px; gap: 0.6rem; align-items: center; padding: 0.35rem 0; cursor: pointer; }
+  .leaderboard-row:hover { background: var(--bg); }
+  .leaderboard-row .name { font-size: 0.85rem; }
+  .leaderboard-row .avg { font-size: 0.8rem; color: var(--text-dim); width: 3rem; text-align: right; }
+  .mini-bar-track { background: var(--border); border-radius: 4px; height: 6px; overflow: hidden; }
+  .mini-bar-fill { background: var(--accent); height: 100%; }
+  .leaderboard-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+  @media (max-width: 640px) { .leaderboard-cols { grid-template-columns: 1fr; } }
+
+  details.health { background: var(--bg-alt); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.9rem 1.1rem; }
+  details.health summary { cursor: pointer; font-weight: 600; }
+  details.health .health-block { margin-top: 1rem; }
+  details.health table { font-size: 0.8rem; }
+
+  .toggle-row { display: flex; align-items: center; gap: 0.5rem; font-size: 0.82rem; }
+  a.clear-all { font-size: 0.78rem; color: var(--accent); cursor: pointer; }
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <div class="row">
+      <div>
+        <h1>My Movies</h1>
+        <div class="subtitle" id="generated-note"></div>
+      </div>
+      <a class="clear-all" id="clear-all" style="display:none">Clear all filters</a>
+    </div>
+    <div class="tiles" id="stat-tiles"></div>
+    <div class="chips" id="active-filters"></div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <section id="sec-rating">
+    <h2>Rating profile</h2>
+    <div class="card">
+      <svg id="chart-histogram" width="100%" height="220" viewBox="0 0 900 220" preserveAspectRatio="xMinYMin meet"></svg>
+      <div class="footnote" id="histogram-footnote"></div>
+    </div>
+  </section>
+
+  <section id="sec-genre">
+    <h2>Taste by genre</h2>
+    <div class="card">
+      <svg id="chart-genre" width="100%" height="480" viewBox="0 0 900 480" preserveAspectRatio="xMinYMin meet"></svg>
+      <div class="footnote">Dot = average rating for that genre. Line shows distance from your overall average. Dot size ∝ number of movies. Movies count once per genre they belong to, so totals exceed the collection size.</div>
+    </div>
+  </section>
+
+  <section id="sec-time">
+    <h2>Time &amp; length</h2>
+    <div class="card">
+      <h2 style="font-size:0.9rem;color:var(--text-dim)">By decade</h2>
+      <svg id="chart-decade" width="100%" height="260" viewBox="0 0 900 260" preserveAspectRatio="xMinYMin meet"></svg>
+      <div class="footnote" id="decade-footnote"></div>
+    </div>
+    <div class="card" style="margin-top:0.85rem">
+      <h2 style="font-size:0.9rem;color:var(--text-dim)">Runtime vs rating</h2>
+      <svg id="chart-scatter" width="100%" height="320" viewBox="0 0 900 320" preserveAspectRatio="xMinYMin meet"></svg>
+      <div class="footnote" id="scatter-footnote"></div>
+    </div>
+  </section>
+
+  <section id="sec-people">
+    <h2>People</h2>
+    <div class="card">
+      <div class="controls">
+        <label class="field">Min films — directors <input type="range" id="min-director" min="1" max="10" value="3"><span id="min-director-val">3</span></label>
+        <label class="field">Min films — actors <input type="range" id="min-actor" min="1" max="10" value="5"><span id="min-actor-val">5</span></label>
+      </div>
+      <div class="leaderboard-cols">
+        <div>
+          <h2 style="font-size:0.9rem;color:var(--text-dim)">Directors</h2>
+          <div id="leaderboard-directors"></div>
+        </div>
+        <div>
+          <h2 style="font-size:0.9rem;color:var(--text-dim)">Actors</h2>
+          <div id="leaderboard-actors"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="sec-collection">
+    <h2>The collection <span class="subtitle" id="collection-count"></span></h2>
+    <div class="card">
+      <div class="controls">
+        <input type="text" id="search" placeholder="Search title, cast, director…">
+        <select id="sort-select">
+          <option value="rating-desc">Rating ↓</option>
+          <option value="rating-asc">Rating ↑</option>
+          <option value="title-asc">Title A–Z</option>
+          <option value="year-desc">Year ↓</option>
+          <option value="year-asc">Year ↑</option>
+          <option value="runtime-desc">Runtime ↓</option>
+        </select>
+        <label class="field"><input type="checkbox" id="filter-unrated"> Unrated only</label>
+        <label class="field"><input type="checkbox" id="filter-flagged"> Flagged only</label>
+      </div>
+      <div id="collection-table"></div>
+    </div>
+  </section>
+
+  <section id="sec-health">
+    <h2>Data health</h2>
+    <details class="health" id="health-panel">
+      <summary>Known issues in this collection — click to expand</summary>
+      <div class="health-block">
+        <div class="toggle-row">
+          <input type="checkbox" id="normalize-toggle">
+          <label for="normalize-toggle">Treat 11–12 as 10 in all averages (your rating scale runs 0–12; this is off by default)</label>
+        </div>
+      </div>
+      <div class="health-block">
+        <strong id="dupes-title">Duplicate entries</strong>
+        <div id="dupes-table"></div>
+      </div>
+      <div class="health-block">
+        <strong id="badmatch-title">Likely bad TMDB matches</strong>
+        <div id="badmatch-table"></div>
+      </div>
+    </details>
+  </section>
+
+</div>
+
+<div id="tooltip"></div>
+
+<script id="movie-data" type="application/json">
+/*__MOVIE_DATA__*/
+</script>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- data prep ----------
+  const raw = JSON.parse(document.getElementById("movie-data").textContent);
+
+  function normalizeText(s) {
+    return (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  }
+
+  const movies = raw.movies.map((m, idx) => {
+    const decade = m.year ? Math.floor(m.year / 10) * 10 : null;
+    const runtimeOk = typeof m.runtime === "number" && m.runtime > 0;
+    const ratingOk = typeof m.rating === "number";
+    const searchKey = normalizeText([m.title, m.source_title, ...(m.directors||[]), ...(m.cast||[])].join(" "));
+    return {
+      ...m,
+      _idx: idx,
+      decade,
+      runtime: runtimeOk ? m.runtime : null,
+      searchKey,
+    };
+  });
+
+  const totals = raw.totals;
+
+  // ---------- stats helpers (null-skipping by construction) ----------
+  function mean(arr) { return arr.length ? arr.reduce((a,b)=>a+b,0) / arr.length : null; }
+  function median(arr) {
+    if (!arr.length) return null;
+    const s = [...arr].sort((a,b)=>a-b);
+    const mid = Math.floor(s.length/2);
+    return s.length % 2 ? s[mid] : (s[mid-1]+s[mid])/2;
+  }
+  function pearson(xs, ys) {
+    const n = xs.length;
+    if (n < 2) return null;
+    const mx = mean(xs), my = mean(ys);
+    let cov = 0, vx = 0, vy = 0;
+    for (let i=0;i<n;i++) { const dx=xs[i]-mx, dy=ys[i]-my; cov+=dx*dy; vx+=dx*dx; vy+=dy*dy; }
+    if (vx === 0 || vy === 0) return null;
+    return cov / Math.sqrt(vx*vy);
+  }
+  function effRating(m) {
+    if (m.rating == null) return null;
+    if (state.normalize11to12 && m.rating > 10) return 10;
+    return m.rating;
+  }
+
+  // ---------- state ----------
+  const state = {
+    search: "",
+    genres: new Set(),
+    decades: new Set(),
+    person: null,
+    ratingMin: null,
+    ratingMax: null,
+    unratedOnly: false,
+    flaggedOnly: false,
+    sort: "rating-desc",
+    minDirector: 3,
+    minActor: 5,
+    normalize11to12: false,
+  };
+
+  function hasActiveFilters() {
+    return state.search || state.genres.size || state.decades.size || state.person ||
+      state.ratingMin != null || state.ratingMax != null || state.unratedOnly || state.flaggedOnly;
+  }
+
+  function applyFilters() {
+    return movies.filter(m => {
+      if (state.search && !m.searchKey.includes(state.search)) return false;
+      if (state.genres.size && !(m.genres||[]).some(g => state.genres.has(g))) return false;
+      if (state.decades.size && !state.decades.has(m.decade)) return false;
+      if (state.person && !((m.directors||[]).includes(state.person) || (m.cast||[]).includes(state.person))) return false;
+      if (state.unratedOnly && m.rating != null) return false;
+      if (state.flaggedOnly && !(m.flags && m.flags.length)) return false;
+      if (state.ratingMin != null && (m.rating == null || m.rating < state.ratingMin)) return false;
+      if (state.ratingMax != null && (m.rating == null || m.rating > state.ratingMax)) return false;
+      return true;
+    });
+  }
+
+  function sortMovies(list) {
+    const [key, dir] = state.sort.split("-");
+    const sign = dir === "asc" ? 1 : -1;
+    const val = (m) => key === "rating" ? m.rating : key === "year" ? m.year : key === "runtime" ? m.runtime : m.title.toLowerCase();
+    return [...list].sort((a, b) => {
+      const va = val(a), vb = val(b);
+      if (va == null && vb == null) return 0;
+      if (va == null) return 1;   // nulls always last
+      if (vb == null) return -1;
+      if (va < vb) return -1 * sign;
+      if (va > vb) return 1 * sign;
+      return 0;
+    });
+  }
+
+  // ---------- svg helpers ----------
+  const SVGNS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, children) {
+    const node = document.createElementNS(SVGNS, tag);
+    for (const k in (attrs||{})) node.setAttribute(k, attrs[k]);
+    (children||[]).forEach(c => node.appendChild(c));
+    return node;
+  }
+  function textEl(x, y, str, attrs) {
+    const t = el("text", { x, y, ...(attrs||{}) });
+    t.textContent = str;
+    return t;
+  }
+  function scaleLinear(domain, range) {
+    const [d0, d1] = domain, [r0, r1] = range;
+    return (v) => r0 + (v - d0) / (d1 - d0 || 1) * (r1 - r0);
+  }
+
+  const tooltip = document.getElementById("tooltip");
+  function bindTooltip(node, html) {
+    node.addEventListener("mousemove", (e) => {
+      tooltip.innerHTML = html;
+      tooltip.style.left = e.clientX + "px";
+      tooltip.style.top = e.clientY + "px";
+      tooltip.classList.add("show");
+    });
+    node.addEventListener("mouseleave", () => tooltip.classList.remove("show"));
+  }
+
+  function clearSvg(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+
+  // ---------- render: stat tiles ----------
+  function renderTiles() {
+    const container = document.getElementById("stat-tiles");
+    container.innerHTML = "";
+    const filtered = applyFilters();
+    const ratings = filtered.map(m => effRating(m)).filter(r => r != null);
+    const years = filtered.map(m => m.year).filter(y => y != null);
+    const totalMinutes = filtered.reduce((sum, m) => sum + (m.runtime || 0), 0);
+    const hours = Math.round(totalMinutes / 6) / 10;
+
+    const tiles = [
+      { label: "Rated", value: `${ratings.length}`, id: null },
+      { label: "Mean", value: ratings.length ? mean(ratings).toFixed(2) : "—", id: null },
+      { label: "Median", value: ratings.length ? median(ratings).toFixed(1) : "—", id: null },
+      { label: "Year span", value: years.length ? `${Math.min(...years)}–${Math.max(...years)}` : "—", id: null },
+      { label: "Hours watched", value: hours ? hours.toLocaleString() : "—", id: null },
+      { label: `Unrated (${movies.filter(m=>m.rating==null).length})`, value: "→ view", chip: true, action: () => { state.unratedOnly = true; renderAll(); scrollToCollection(); } },
+      { label: "Data health", value: "→ view", chip: true, action: () => document.getElementById("health-panel").open = true },
+    ];
+    tiles.forEach(t => {
+      const div = document.createElement("div");
+      div.className = "tile" + (t.chip ? " chip" : "");
+      div.innerHTML = `<div class="value">${t.value}</div><div class="label">${t.label}</div>`;
+      if (t.action) div.addEventListener("click", t.action);
+      container.appendChild(div);
+    });
+  }
+
+  function scrollToCollection() {
+    document.getElementById("sec-collection").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // ---------- render: active filter chips ----------
+  function renderActiveFilters() {
+    const container = document.getElementById("active-filters");
+    container.innerHTML = "";
+    const chips = [];
+    if (state.search) chips.push({ label: `Search: "${state.search}"`, clear: () => document.getElementById("search").value = "" });
+    state.genres.forEach(g => chips.push({ label: `Genre: ${g}`, clear: () => state.genres.delete(g) }));
+    state.decades.forEach(d => chips.push({ label: `${d}s`, clear: () => state.decades.delete(d) }));
+    if (state.person) chips.push({ label: `Person: ${state.person}`, clear: () => state.person = null });
+    if (state.unratedOnly) chips.push({ label: "Unrated only", clear: () => { state.unratedOnly = false; document.getElementById("filter-unrated").checked = false; } });
+    if (state.flaggedOnly) chips.push({ label: "Flagged only", clear: () => { state.flaggedOnly = false; document.getElementById("filter-flagged").checked = false; } });
+
+    chips.forEach(c => {
+      const span = document.createElement("span");
+      span.className = "chip active";
+      span.innerHTML = `${c.label} <span class="x">✕</span>`;
+      span.querySelector(".x").addEventListener("click", () => { c.clear(); if (state.search === "" ) document.getElementById("search").value = ""; renderAll(); });
+      container.appendChild(span);
+    });
+    document.getElementById("clear-all").style.display = hasActiveFilters() ? "inline" : "none";
+  }
+
+  document.getElementById("clear-all").addEventListener("click", () => {
+    state.search = ""; state.genres.clear(); state.decades.clear(); state.person = null;
+    state.unratedOnly = false; state.flaggedOnly = false; state.ratingMin = null; state.ratingMax = null;
+    document.getElementById("search").value = "";
+    document.getElementById("filter-unrated").checked = false;
+    document.getElementById("filter-flagged").checked = false;
+    renderAll();
+  });
+
+  // ---------- render: rating histogram ----------
+  function renderHistogram() {
+    const svg = document.getElementById("chart-histogram");
+    clearSvg(svg);
+    const buckets = {};
+    for (let i = 0; i <= 12; i++) buckets[i] = 0;
+    let unrated = 0;
+    movies.forEach(m => {
+      if (m.rating == null) { unrated++; return; }
+      const b = Math.round(m.rating);
+      if (b >= 0 && b <= 12) buckets[b]++;
+    });
+    const maxCount = Math.max(...Object.values(buckets), 1);
+    const W = 900, H = 220, padL = 30, padB = 30, padT = 10;
+    const barW = (W - padL - 20) / 13;
+    const y = scaleLinear([0, maxCount], [H - padB, padT]);
+
+    for (let i = 0; i <= 12; i++) {
+      const x = padL + i * barW;
+      const h = (H - padB) - y(buckets[i]);
+      const outside = i === 0 || i === 1 || i === 11 || i === 12;
+      const rect = el("rect", {
+        x: x + 2, y: y(buckets[i]), width: barW - 4, height: Math.max(h, 0),
+        class: outside ? "bar dim-bar" : "bar",
+      });
+      bindTooltip(rect, `<b>${i}</b>: ${buckets[i]} movie${buckets[i]===1?"":"s"}${outside ? " (outside 1–10 scale)" : ""}`);
+      rect.addEventListener("click", () => { state.ratingMin = i; state.ratingMax = i; renderAll(); scrollToCollection(); });
+      svg.appendChild(rect);
+      svg.appendChild(textEl(x + barW/2, H - padB + 14, i, { "text-anchor": "middle", class: "dim", "font-size": "10" }));
+    }
+    svg.appendChild(el("line", { x1: padL, x2: W-10, y1: H-padB, y2: H-padB, class: "axis-line" }));
+    document.getElementById("histogram-footnote").textContent =
+      `n = ${movies.length - unrated} of ${movies.length} rated (${unrated} unrated, shown separately as a tile above). Buckets 0, 1, 11, 12 sit outside the nominal 1–10 scale.`;
+  }
+
+  // ---------- render: genre lollipop ----------
+  function renderGenreChart() {
+    const svg = document.getElementById("chart-genre");
+    clearSvg(svg);
+    const byGenre = {};
+    movies.forEach(m => {
+      if (m.rating == null) return;
+      (m.genres || []).forEach(g => { (byGenre[g] = byGenre[g] || []).push(effRating(m)); });
+    });
+    const overallMean = mean(movies.map(effRating).filter(r => r != null));
+    let rows = Object.entries(byGenre).map(([g, ratings]) => ({ g, avg: mean(ratings), n: ratings.length }));
+    rows.sort((a, b) => b.avg - a.avg);
+    const maxN = Math.max(...rows.map(r => r.n), 1);
+    const radiusFor = (n) => 3 + 7 * Math.sqrt(n / maxN);
+
+    const W = 900, H = Math.max(rows.length * 24 + 40, 200), padL = 150, padR = 40, padT = 20;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.setAttribute("height", H);
+    const axisMin = Math.min(0, Math.floor(Math.min(...rows.map(r=>r.avg), overallMean) - 1));
+    const axisMax = Math.max(12, Math.ceil(Math.max(...rows.map(r=>r.avg), overallMean) + 1));
+    const x = scaleLinear([axisMin, axisMax], [padL, W - padR]);
+    const meanX = x(overallMean);
+
+    svg.appendChild(el("line", { x1: meanX, x2: meanX, y1: padT-5, y2: H-15, class: "axis-line", "stroke-dasharray": "3,3" }));
+    svg.appendChild(textEl(meanX, padT-8, `avg ${overallMean.toFixed(2)}`, { "text-anchor": "middle", class: "dim", "font-size": "10" }));
+
+    rows.forEach((r, i) => {
+      const y = padT + i * 24 + 12;
+      const dimmed = r.n < 5;
+      svg.appendChild(textEl(padL - 10, y + 4, r.g, { "text-anchor": "end", "font-size": "11.5", opacity: dimmed ? 0.5 : 1 }));
+      svg.appendChild(el("line", { x1: meanX, x2: x(r.avg), y1: y, y2: y, class: "line-conn", opacity: dimmed ? 0.3 : 0.6 }));
+      const dot = el("circle", { cx: x(r.avg), cy: y, r: radiusFor(r.n), class: dimmed ? "dot dim-dot" : "dot" });
+      bindTooltip(dot, `<b>${r.g}</b>: avg ${r.avg.toFixed(2)} (n=${r.n})`);
+      dot.addEventListener("click", () => { state.genres.clear(); state.genres.add(r.g); renderAll(); scrollToCollection(); });
+      svg.appendChild(dot);
+    });
+    svg.appendChild(el("line", { x1: padL, x2: padL, y1: padT-10, y2: H-15, class: "axis-line" }));
+  }
+
+  // ---------- render: decade combo chart ----------
+  function renderDecadeChart() {
+    const svg = document.getElementById("chart-decade");
+    clearSvg(svg);
+    const byDecade = {};
+    let noYear = 0;
+    movies.forEach(m => {
+      if (m.decade == null) { noYear++; return; }
+      (byDecade[m.decade] = byDecade[m.decade] || []).push(m);
+    });
+    const decades = Object.keys(byDecade).map(Number).sort((a,b)=>a-b);
+    const W = 900, H = 260, padL = 40, padR = 40, padB = 30, padT = 15;
+    const barW = (W - padL - padR) / decades.length;
+    const maxCount = Math.max(...decades.map(d => byDecade[d].length), 1);
+    const yCount = scaleLinear([0, maxCount], [H - padB, padT]);
+    const yRating = scaleLinear([0, 12], [H - padB, padT]);
+
+    decades.forEach((d, i) => {
+      const group = byDecade[d];
+      const rated = group.map(effRating).filter(r => r != null);
+      const avg = rated.length ? mean(rated) : null;
+      const x = padL + i * barW;
+      const dimmed = group.length < 10;
+      const rect = el("rect", { x: x+3, y: yCount(group.length), width: barW-6, height: (H-padB)-yCount(group.length), class: dimmed ? "bar dim-bar" : "bar" });
+      bindTooltip(rect, `<b>${d}s</b>: ${group.length} movies, avg ${avg!=null?avg.toFixed(2):"—"}`);
+      rect.addEventListener("click", () => { state.decades.clear(); state.decades.add(d); renderAll(); scrollToCollection(); });
+      svg.appendChild(rect);
+      svg.appendChild(textEl(x + barW/2, H-padB+14, d+"s", { "text-anchor": "middle", class: "dim", "font-size": "10" }));
+    });
+
+    const pts = decades.filter(d => byDecade[d].some(m => effRating(m) != null)).map(d => {
+      const rated = byDecade[d].map(effRating).filter(r => r != null);
+      return [d, mean(rated)];
+    });
+    if (pts.length > 1) {
+      const path = pts.map(([d, avg], i) => {
+        const px = padL + decades.indexOf(d) * barW + barW/2;
+        const py = yRating(avg);
+        return (i===0 ? "M" : "L") + px + "," + py;
+      }).join(" ");
+      svg.appendChild(el("path", { d: path, class: "trend-line" }));
+      pts.forEach(([d, avg]) => {
+        const px = padL + decades.indexOf(d) * barW + barW/2;
+        svg.appendChild(el("circle", { cx: px, cy: yRating(avg), r: 3, fill: "var(--accent)" }));
+      });
+    }
+    svg.appendChild(el("line", { x1: padL, x2: W-padR, y1: H-padB, y2: H-padB, class: "axis-line" }));
+    document.getElementById("decade-footnote").textContent =
+      `Bars = count (left axis), line = average rating on a 0–12 scale (right axis). ${noYear} movies have no release year and are excluded. Decades with fewer than 10 movies are shown lighter.`;
+  }
+
+  // ---------- render: runtime scatter ----------
+  function renderScatter() {
+    const svg = document.getElementById("chart-scatter");
+    clearSvg(svg);
+    const pts = movies.filter(m => m.runtime != null && m.rating != null);
+    const W = 900, H = 320, padL = 40, padR = 20, padB = 30, padT = 15;
+    if (pts.length < 2) {
+      svg.appendChild(textEl(W/2, H/2, "Not enough data", { "text-anchor": "middle", class: "dim" }));
+      return;
+    }
+    const runtimes = pts.map(p => p.runtime);
+    const x = scaleLinear([Math.min(...runtimes)-5, Math.max(...runtimes)+5], [padL, W-padR]);
+    const y = scaleLinear([0, 12], [H-padB, padT]);
+    const r = pearson(runtimes, pts.map(p => effRating(p)));
+
+    pts.forEach(p => {
+      const jitter = (Math.random() - 0.5) * 0.7;
+      const cx = x(p.runtime);
+      const cy = y(effRating(p) + jitter);
+      const c = el("circle", { cx, cy, r: 3.5, class: "scatter-pt" });
+      bindTooltip(c, `<b>${p.title}</b> (${p.year||"?"})<br>${p.runtime} min, rated ${p.rating}`);
+      svg.appendChild(c);
+    });
+
+    const mx = mean(runtimes), my = mean(pts.map(effRating));
+    let num=0, den=0;
+    runtimes.forEach((rt,i)=>{ num += (rt-mx)*(effRating(pts[i])-my); den += (rt-mx)*(rt-mx); });
+    if (den > 0) {
+      const slope = num/den, intercept = my - slope*mx;
+      const x1 = Math.min(...runtimes), x2 = Math.max(...runtimes);
+      svg.appendChild(el("path", { d: `M${x(x1)},${y(intercept+slope*x1)} L${x(x2)},${y(intercept+slope*x2)}`, class: "trend-line" }));
+    }
+    svg.appendChild(el("line", { x1: padL, x2: W-padR, y1: H-padB, y2: H-padB, class: "axis-line" }));
+    svg.appendChild(el("line", { x1: padL, x2: padL, y1: padT, y2: H-padB, class: "axis-line" }));
+    document.getElementById("scatter-footnote").textContent =
+      `Pearson r = ${r!=null?r.toFixed(3):"—"} (n=${pts.length}). Points jittered vertically to reduce overlap — ratings are integers. Excludes movies with missing runtime or rating.`;
+  }
+
+  // ---------- render: leaderboards ----------
+  function renderLeaderboard(containerId, byField, minCount, limit) {
+    const container = document.getElementById(containerId);
+    container.innerHTML = "";
+    const grouped = {};
+    movies.forEach(m => {
+      if (m.rating == null) return;
+      (m[byField] || []).forEach(name => { (grouped[name] = grouped[name] || []).push(effRating(m)); });
+    });
+    let rows = Object.entries(grouped)
+      .map(([name, ratings]) => ({ name, avg: mean(ratings), n: ratings.length }))
+      .filter(r => r.n >= minCount);
+    rows.sort((a,b) => b.avg - a.avg);
+    const shown = limit ? rows.slice(0, limit) : rows;
+    const hiddenCount = Object.keys(grouped).length - rows.length;
+
+    if (!shown.length) {
+      container.innerHTML = `<div class="empty-state">No one meets the current minimum.</div>`;
+      return;
+    }
+    shown.forEach(r => {
+      const div = document.createElement("div");
+      div.className = "leaderboard-row";
+      div.innerHTML = `<span class="name">${r.name}</span><span class="avg">${r.avg.toFixed(2)} (${r.n})</span>
+        <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${(r.avg/12*100).toFixed(0)}%"></div></div>`;
+      div.addEventListener("click", () => { state.person = r.name; renderAll(); scrollToCollection(); });
+      container.appendChild(div);
+    });
+    const note = document.createElement("div");
+    note.className = "footnote";
+    note.textContent = `${hiddenCount} with fewer than ${minCount} film${minCount===1?"":"s"} hidden.` + (limit && rows.length > limit ? ` Showing top ${limit} of ${rows.length}.` : "");
+    container.appendChild(note);
+  }
+
+  // ---------- render: collection table ----------
+  function renderCollection() {
+    const container = document.getElementById("collection-table");
+    const filtered = sortMovies(applyFilters());
+    document.getElementById("collection-count").textContent = `(${filtered.length} of ${movies.length})`;
+
+    if (!filtered.length) {
+      container.innerHTML = `<div class="empty-state">No movies match these filters.</div>`;
+      return;
+    }
+
+    const table = document.createElement("table");
+    table.innerHTML = `<thead><tr>
+      <th style="width:2.5rem"></th><th>Title</th><th style="width:4rem">Year</th>
+      <th style="width:5rem">Rating</th><th>Genres</th><th style="width:4rem">Runtime</th>
+    </tr></thead>`;
+    const tbody = document.createElement("tbody");
+    const frag = document.createDocumentFragment();
+
+    filtered.forEach(m => {
+      const tr = document.createElement("tr");
+      tr.className = "row";
+      const flagGlyph = (m.flags && m.flags.length) ? `<span class="flag-glyph" title="${m.flags.join(', ')}">⚑</span>` : "";
+      const ratingHtml = m.rating != null ? `<span class="rating-pill">${m.rating}</span>` : `<span class="rating-pill none">—</span>`;
+      tr.innerHTML = `<td>${flagGlyph}</td><td>${m.title}</td><td>${m.year||"—"}</td><td>${ratingHtml}</td>
+        <td>${(m.genres||[]).join(", ")}</td><td>${m.runtime||"—"}</td>`;
+      tr.addEventListener("click", () => toggleDetail(tr, m));
+      frag.appendChild(tr);
+    });
+    tbody.appendChild(frag);
+    table.appendChild(tbody);
+    container.innerHTML = "";
+    container.appendChild(table);
+  }
+
+  function toggleDetail(tr, m) {
+    const next = tr.nextElementSibling;
+    if (next && next.classList.contains("detail-row")) { next.remove(); return; }
+    document.querySelectorAll("tr.detail-row").forEach(n => n.remove());
+    const detail = document.createElement("tr");
+    detail.className = "detail-row";
+    const td = document.createElement("td");
+    td.colSpan = 6;
+    const genreChips = (m.genres||[]).map(g => `<span class="chip" data-g="${g}">${g}</span>`).join(" ");
+    const dirChips = (m.directors||[]).map(d => `<span class="chip" data-p="${d}">${d}</span>`).join(" ");
+    const dupeNote = m.dupes ? `<div><strong>Duplicate source rows</strong><br>${m.dupes.map(d=>`${d.source_title}: ${d.rating??"—"}`).join("<br>")}</div>` : "";
+    td.innerHTML = `<div class="grid">
+        <div><strong>Directors</strong>${dirChips || "—"}</div>
+        <div><strong>Genres</strong>${genreChips || "—"}</div>
+        <div><strong>Runtime</strong>${m.runtime ? m.runtime + " min" : "—"}</div>
+        <div><strong>Source title (your CSV)</strong>${m.source_title || "—"}</div>
+        <div><strong>Match confidence</strong>${m.match_score!=null ? m.match_score.toFixed(2) : "—"}</div>
+        <div><strong>Flags</strong>${(m.flags&&m.flags.length) ? m.flags.join(", ") : "none"}</div>
+      </div>
+      <div style="margin-top:0.6rem"><strong style="display:block;color:var(--text-dim);font-size:0.7rem;text-transform:uppercase;margin-bottom:0.2rem">Cast</strong>${(m.cast||[]).join(", ") || "—"}</div>
+      ${dupeNote}`;
+    detail.appendChild(td);
+    tr.after(detail);
+    td.querySelectorAll("[data-g]").forEach(c => c.addEventListener("click", () => { state.genres.clear(); state.genres.add(c.dataset.g); renderAll(); }));
+    td.querySelectorAll("[data-p]").forEach(c => c.addEventListener("click", () => { state.person = c.dataset.p; renderAll(); }));
+  }
+
+  // ---------- render: data health ----------
+  function renderHealth() {
+    const dupeMovies = movies.filter(m => m.dupes);
+    document.getElementById("dupes-title").textContent = `Duplicate entries (${dupeMovies.length})`;
+    const dupesDiv = document.getElementById("dupes-table");
+    if (!dupeMovies.length) {
+      dupesDiv.innerHTML = `<div class="footnote">None found.</div>`;
+    } else {
+      dupesDiv.innerHTML = `<table><thead><tr><th>Movie</th><th>Kept rating</th><th>Other source rows</th></tr></thead><tbody>${
+        dupeMovies.map(m => `<tr><td>${m.title}</td><td>${m.rating??"—"}</td><td>${m.dupes.map(d=>`${d.source_title}: ${d.rating??"—"}`).join(", ")}</td></tr>`).join("")
+      }</tbody></table><div class="footnote">The database keeps one row per movie — when the same film appeared twice in your CSV under different titles, only the last-processed rating survived. The rest are listed here for reference.</div>`;
+    }
+
+    const badMatches = movies.filter(m => m.flags && (m.flags.includes("no_year") || m.flags.includes("no_runtime")) && m.rating != null)
+      .sort((a,b) => b.flags.length - a.flags.length);
+    document.getElementById("badmatch-title").textContent = `Likely bad TMDB matches (${badMatches.length})`;
+    const badDiv = document.getElementById("badmatch-table");
+    if (!badMatches.length) {
+      badDiv.innerHTML = `<div class="footnote">None found.</div>`;
+    } else {
+      badDiv.innerHTML = `<table><thead><tr><th>Your title</th><th>Matched to</th><th>Missing</th></tr></thead><tbody>${
+        badMatches.map(m => `<tr><td>${m.source_title||"—"}</td><td>${m.title} ${m.year?`(${m.year})`:""}</td><td>${m.flags.filter(f=>f.startsWith("no_")).join(", ")}</td></tr>`).join("")
+      }</tbody></table><div class="footnote">Missing year/runtime is a strong signal TMDB matched an unreleased or placeholder entry rather than the real film — worth re-checking manually. Match confidence score is NOT a reliable signal here (correct matches of short/abbreviated titles often score low).</div>`;
+    }
+  }
+
+  // ---------- wire up controls ----------
+  let searchDebounce;
+  document.getElementById("search").addEventListener("input", (e) => {
+    clearTimeout(searchDebounce);
+    const v = e.target.value;
+    searchDebounce = setTimeout(() => { state.search = normalizeText(v); renderAll(); }, 120);
+  });
+  document.getElementById("sort-select").addEventListener("change", (e) => { state.sort = e.target.value; renderCollection(); });
+  document.getElementById("filter-unrated").addEventListener("change", (e) => { state.unratedOnly = e.target.checked; renderAll(); });
+  document.getElementById("filter-flagged").addEventListener("change", (e) => { state.flaggedOnly = e.target.checked; renderAll(); });
+  document.getElementById("min-director").addEventListener("input", (e) => {
+    state.minDirector = +e.target.value; document.getElementById("min-director-val").textContent = e.target.value;
+    renderLeaderboard("leaderboard-directors", "directors", state.minDirector, null);
+  });
+  document.getElementById("min-actor").addEventListener("input", (e) => {
+    state.minActor = +e.target.value; document.getElementById("min-actor-val").textContent = e.target.value;
+    renderLeaderboard("leaderboard-actors", "cast", state.minActor, 15);
+  });
+  document.getElementById("normalize-toggle").addEventListener("change", (e) => { state.normalize11to12 = e.target.checked; renderAll(); });
+
+  // ---------- top-level render ----------
+  function renderAll() {
+    renderTiles();
+    renderActiveFilters();
+    renderHistogram();
+    renderGenreChart();
+    renderDecadeChart();
+    renderScatter();
+    renderLeaderboard("leaderboard-directors", "directors", state.minDirector, null);
+    renderLeaderboard("leaderboard-actors", "cast", state.minActor, 15);
+    renderCollection();
+  }
+
+  document.getElementById("generated-note").textContent =
+    `${totals.movies} movies · ${totals.rated} rated · generated ${new Date(raw.generated_at).toLocaleString()}`;
+  renderHealth();
+  renderAll();
+})();
+</script>

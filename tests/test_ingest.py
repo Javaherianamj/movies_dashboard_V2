@@ -41,4 +41,17 @@ def test_blank_title_row_skipped():
     movies = get_cleaned_movies(FIXTURE_PATH)
     titles = [m["title"] for m in movies]
     assert "" not in titles
-    assert len(movies) == 5
+    assert len(movies) == 6
+
+
+def test_float_rating_preserved():
+    movies = get_cleaned_movies(FIXTURE_PATH)
+    arrival = next(m for m in movies if m["title"] == "arrival")
+    assert arrival["rating"] == 8.5
+
+
+def test_whole_number_float_becomes_int():
+    movies = get_cleaned_movies(FIXTURE_PATH)
+    amelie = next(m for m in movies if m["title"] == "amelie")
+    assert amelie["rating"] == 12
+    assert isinstance(amelie["rating"], int)
